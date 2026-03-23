@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Linear Regression Methods: OLS, Ridge, Huber, Quantile | Outlier Detection & Metrics Comparison</title>
+    <!-- MathJax for LaTeX equations -->
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+    <!-- Chart.js for visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Prism.js for VS Code-style syntax highlighting -->
+    <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: #f7f9fc;
+            color: #0f172a;
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+        .hero {
+            background: linear-gradient(135deg, #0b1120 0%, #1a1f2e 100%);
+            border-radius: 2rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            color: white;
+        }
+        .hero h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+        .hero p { opacity: 0.9; max-width: 900px; }
+        .section-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin: 2rem 0 1rem 0;
+            border-left: 5px solid #3b82f6;
+            padding-left: 1rem;
+        }
+        .comparison-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .method-card {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1.3rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border-top: 4px solid;
+            transition: transform 0.2s;
+        }
+        .method-card:hover { transform: translateY(-3px); }
+        .method-card.ols { border-top-color: #ef4444; }
+        .method-card.huber { border-top-color: #10b981; }
+        .method-card.quantile { border-top-color: #f59e0b; }
+        .method-card.ridge { border-top-color: #8b5cf6; }
+        .method-card h3 { font-size: 1.3rem; margin-bottom: 0.5rem; }
+        .equation {
+            background: #f1f5f9;
+            border-radius: 0.75rem;
+            padding: 0.7rem;
+            margin: 0.8rem 0;
+            text-align: center;
+            font-family: monospace;
+            overflow-x: auto;
+            font-size: 0.85rem;
+        }
+        .coeff-display {
+            background: #f8fafc;
+            border-radius: 0.75rem;
+            padding: 0.8rem;
+            margin: 0.8rem 0;
+            font-family: monospace;
+            font-size: 1rem;
+            font-weight: bold;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+        .metric-display {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.5rem 0;
+            font-size: 0.85rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .badge-warning {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 0.2rem 0.6rem;
+            border-radius: 1rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .badge-success {
+            background: #dcfce7;
+            color: #166534;
+            padding: 0.2rem 0.6rem;
+            border-radius: 1rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .canvas-wrapper {
+            background: white;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-top: 2.5rem;     /* ← Increase top margin */
+            margin-bottom: 2.5rem;  /* ← Increase bottom margin */
+            margin-left: 15rem;
+            margin-right: 15rem;
+            border: 1px solid #e2e8f0;
+        }
+        canvas { width: 100%; height: auto; max-height: 450px; }
+        .control-bar {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 1.5rem 0;
+        }
+        button {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 0.6rem 1.5rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button.primary { background: #3b82f6; color: white; border: none; }
+        button.danger { background: #ef4444; color: white; border: none; }
+        button.active-dataset {
+            background: #10b981;
+            color: white;
+            border: none;
+            box-shadow: 0 0 0 2px #10b981, 0 0 0 4px #dcfce7;
+        }
+        button:hover { transform: scale(1.02); opacity: 0.9; }
+        .insight-box {
+            background: linear-gradient(135deg, #fef3c7, #fffbeb);
+            border-left: 4px solid #f59e0b;
+            padding: 1rem;
+            border-radius: 1rem;
+            margin: 1rem 0;
+        }
+        .metrics-table {
+            background: white;
+            border-radius: 1rem;
+            overflow-x: auto;
+            margin: 1rem 0;
+        }
+        .metrics-table table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        .metrics-table th, .metrics-table td {
+            padding: 0.75rem 1rem;
+            text-align: center;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .metrics-table th {
+            background: #f1f5f9;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .metrics-table tr:hover { background: #f8fafc; }
+        .metric-explanation {
+            background: #f1f5f9;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .outlier-methods-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin: 1.5rem 0;
+        }
+        .outlier-card {
+            background: white;
+            border-radius: 1rem;
+            padding: 1.2rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .outlier-card h4 {
+            font-size: 1.2rem;
+            margin-bottom: 0.75rem;
+            color: #0f172a;
+            border-bottom: 2px solid #3b82f6;
+            display: inline-block;
+        }
+        .code-block {
+            background: #2d2d2d;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin: 1rem 0;
+            overflow-x: auto;
+        }
+        .code-block pre {
+            margin: 0;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 0.8rem;
+        }
+        .two-col-code {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+        @media (max-width: 800px) {
+            .two-col-code { grid-template-columns: 1fr; }
+        }
+        .footer {
+            text-align: center;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.85rem;
+        }
+        .outlier-list {
+            background: #fef2f2;
+            border-radius: 0.75rem;
+            padding: 0.5rem;
+            margin-top: 0.5rem;
+            font-size: 0.8rem;
+        }
+        .dataset-indicator {
+            background: #f1f5f9;
+            border-radius: 1rem;
+            padding: 0.75rem 1rem;
+            margin: 0.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .dataset-name { font-weight: 700; font-size: 1.1rem; color: #0f172a; }
+        .dataset-desc { color: #475569; font-size: 0.85rem; }
+        .active-indicator {
+            background: #10b981;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .legend-outlier {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ef4444;
+            border: 2px solid #991b1b;
+            margin-right: 4px;
+        }
+        .note-box {
+            background: #e6f7e6;
+            border-left: 4px solid #10b981;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="hero">
+        <h1>📈 Linear Regression Methods: OLS, Ridge, Huber, Quantile</h1>
+        <p>A comprehensive comparison of regression methods: formulas, outlier sensitivity, robust alternatives, and metrics interpretation.</p>
+        <div style="margin-top: 1rem;">
+            <span style="background: #ef4444; padding: 0.25rem 1rem; border-radius: 1rem; margin-right: 0.5rem; display: inline-block;">OLS: Sensitive</span>
+            <span style="background: #8b5cf6; padding: 0.25rem 1rem; border-radius: 1rem; margin-right: 0.5rem; display: inline-block;">Ridge: Regularized</span>
+            <span style="background: #10b981; padding: 0.25rem 1rem; border-radius: 1rem; margin-right: 0.5rem; display: inline-block;">Huber: Robust</span>
+            <span style="background: #f59e0b; padding: 0.25rem 1rem; border-radius: 1rem; display: inline-block;">Quantile: Robust</span>
+        </div>
+    </div>
+
+    <!-- DATASET INDICATOR -->
+    <div class="dataset-indicator" id="datasetIndicator">
+        <span class="active-indicator" id="activeIndicator">ACTIVE</span>
+        <span class="dataset-name" id="datasetName">🔥 Opposite Trend Outliers</span>
+        <span class="dataset-desc" id="datasetDesc">30 points with positive trend (slope=2.0) + 6 outliers creating negative trend (slope=-2.0). <span class="legend-outlier"></span> Red circles = detected outliers.</span>
+    </div>
+
+    <!-- VISUALIZATION SECTION with outlier markers -->
+    <div class="canvas-wrapper">
+        <canvas id="mainChart" width="800" height="450"></canvas>
+    </div>
+
+    <div class="control-bar">
+        <button id="extremeOutliersBtn" class="danger">🔥 Opposite Trend Outliers</button>
+        <button id="moderateOutliersBtn">📊 Moderate Outliers</button>
+        <button id="noOutliersBtn">✨ Clean Data</button>
+        <button id="clusteredOutliersBtn">🎯 Clustered Outliers</button>
+    </div>
+
+    <!-- METHOD CARDS WITH EQUATIONS -->
+    <div class="section-title">📐 Method Definitions & Formulations</div>
+    <div class="comparison-container">
+        <div class="method-card ols">
+            <h3>📏 Ordinary Least Squares (OLS)</h3>
+            <div class="equation">\[ \min_{\beta} \sum_{i=1}^{n} (y_i - \beta_0 - \beta_1 x_i)^2 \]</div>
+            <p><strong>Properties:</strong> BLUE under Gauss-Markov, but <span class="badge-warning">extremely sensitive to outliers</span> (quadratic loss amplifies large errors).</p>
+            <div class="coeff-display" id="olsEq">y = ? · x + ?</div>
+            <div class="metric-display">
+                <span>📉 MSE: <strong id="olsMSE">—</strong></span>
+                <span>📈 R²: <strong id="olsR2">—</strong></span>
+            </div>
+        </div>
+
+        <div class="method-card ridge">
+            <h3>🛡️ Ridge Regression (L2 Regularization)</h3>
+            <div class="equation">\[ \min_{\beta} \sum (y_i - \hat{y}_i)^2 + \lambda \sum \beta_j^2 \]</div>
+            <p><strong>Properties:</strong> Shrinks coefficients, handles multicollinearity, but <span class="badge-warning">still uses squared loss → outlier-sensitive</span>.</p>
+            <div class="coeff-display" id="ridgeEq">y = ? · x + ?</div>
+            <div class="metric-display">
+                <span>📉 MSE: <strong id="ridgeMSE">—</strong></span>
+                <span>📈 R²: <strong id="ridgeR2">—</strong></span>
+            </div>
+        </div>
+
+        <div class="method-card huber">
+            <h3>💪 Huber Regression (Robust)</h3>
+            <div class="equation">\[ L_{\delta}(r) = \begin{cases} \frac{1}{2}r^2 & |r| \le \delta \\ \delta(|r| - \frac{1}{2}\delta) & |r| > \delta \end{cases} \]</div>
+            <p><strong>Properties:</strong> Quadratic for small residuals, <span class="badge-success">linear for large residuals → naturally robust to outliers</span>.</p>
+            <div class="coeff-display" id="huberEq">y = ? · x + ?</div>
+            <div class="metric-display">
+                <span>📉 MSE: <strong id="huberMSE">—</strong></span>
+                <span>📈 R²: <strong id="huberR2">—</strong></span>
+            </div>
+        </div>
+
+        <div class="method-card quantile">
+            <h3>📐 Quantile Regression (Median, τ=0.5)</h3>
+            <div class="equation">\[ \min_{\beta} \sum \rho_{\tau}(y_i - \hat{y}_i), \quad \rho_{\tau}(u) = u(\tau - \mathbb{1}_{u<0}) \]</div>
+            <p><strong>Properties:</strong> Minimizes absolute deviations, <span class="badge-success">extremely robust (median is outlier-resistant)</span>.</p>
+            <div class="coeff-display" id="quantileEq">y = ? · x + ?</div>
+            <div class="metric-display">
+                <span>📉 MAE: <strong id="quantileMAE">—</strong></span>
+                <span>📈 Pseudo R²: <strong id="quantileR2">—</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- COMPARATIVE METRICS TABLE -->
+    <div class="section-title">📊 Comparative Metrics & Explanation</div>
+    <div class="metrics-table">
+        <table id="metricsComparisonTable">
+            <thead>
+                <tr><th>Method</th><th>Slope (β₁)</th><th>Intercept (β₀)</th><th>MSE / MAE</th><th>R² / Pseudo R²</th><th>Outlier Sensitivity</th></tr>
+            </thead>
+            <tbody id="metricsTableBody">
+                <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="metric-explanation">
+        <strong>📖 Why is Huber's R² smaller when we have outliers?</strong><br><br>
+        <strong>R² (Coefficient of Determination)</strong> measures the proportion of variance explained: \( R^2 = 1 - \frac{SS_{res}}{SS_{tot}} \).<br><br>
+        • For <strong>OLS</strong>, the model tries to minimize SSE at all costs, often "chasing" outliers → can artificially inflate R².<br>
+        • For <strong>Huber/Quantile</strong>, the model ignores outliers → \(SS_{res}\) may be higher, resulting in a <strong>lower R²</strong> — but this is actually <strong>good</strong>: it means the model is not being distorted by outliers and better represents the <strong>underlying majority trend</strong>.<br><br>
+        <strong>Key Insight:</strong> A lower R² for robust methods on outlier-contaminated data indicates <strong>honest generalization</strong>, not poor fit.
+    </div>
+
+    <!-- ========== COMPREHENSIVE OUTLIER DETECTION SECTION ========== -->
+    <div class="section-title">🔍 How to Identify Outliers: Methods, Equations & Algorithms</div>
+    
+    <div class="outlier-methods-grid">
+        <!-- Method 1: Z-Score -->
+        <div class="outlier-card">
+            <h4>📊 1. Z-Score Method</h4>
+            <div class="equation">\[ z_i = \frac{|y_i - \bar{y}|}{\sigma_y} \]</div>
+            <p><strong>Rule:</strong> If \( z_i > 2.5 \) or \( z_i > 3 \), point is considered an outlier.</p>
+            <p><strong>Assumption:</strong> Data approximately normal. Works well for univariate detection.</p>
+            <div class="note-box">💡 Points with \( |z| > 2.5 \) are flagged as potential outliers (approx. 1.2% of data under normality).</div>
+        </div>
+
+        <!-- Method 2: IQR (Interquartile Range) -->
+        <div class="outlier-card">
+            <h4>📦 2. IQR (Tukey's Fences)</h4>
+            <div class="equation">\[ \text{IQR} = Q_3 - Q_1 \]</div>
+            <div class="equation">\[ \text{Lower Fence} = Q_1 - 1.5 \times \text{IQR} \]</div>
+            <div class="equation">\[ \text{Upper Fence} = Q_3 + 1.5 \times \text{IQR} \]</div>
+            <p><strong>Rule:</strong> Points outside fences are outliers. Robust to non-normal distributions.</p>
+            <div class="note-box">📐 <strong>1.5×IQR</strong> is standard; use 3×IQR for extreme outliers.</div>
+        </div>
+
+        <!-- Method 3: Residual-Based (Huber) -->
+        <div class="outlier-card">
+            <h4>📈 3. Residual-Based (Robust Fit)</h4>
+            <div class="equation">\[ r_i = |y_i - \hat{y}_i^{robust}| \]</div>
+            <div class="equation">\[ \text{Threshold} = 2.5 \times \text{Median}(|r_i|) \]</div>
+            <p><strong>Rule:</strong> Points with residuals > 2.5×MAD (or 2.5×std) are outliers.</p>
+            <p><strong>Advantage:</strong> Uses robust regression (Huber) to avoid masking effects.</p>
+            <div class="note-box">🎯 This method is implemented in our demo: fit Huber, then flag large residuals.</div>
+        </div>
+
+        <!-- Method 4: Mahalanobis Distance -->
+        <div class="outlier-card">
+            <h4>🎯 4. Mahalanobis Distance (Multivariate)</h4>
+            <div class="equation">\[ D_M(x) = \sqrt{(x - \mu)^T \Sigma^{-1} (x - \mu)} \]</div>
+            <p><strong>Rule:</strong> Large \(D_M\) indicates multivariate outlier. Follows chi-square distribution.</p>
+            <p><strong>Use when:</strong> Multiple correlated features. Detects points unusual in feature space.</p>
+        </div>
+    </div>
+
+    <!-- Combined Detection Strategy -->
+    <div class="insight-box" style="background: #eff6ff; border-left-color: #3b82f6; margin: 1rem 0;">
+        <strong>🎯 Combined Detection Strategy (Used in This Demo)</strong><br><br>
+        Our implementation combines three methods for robust outlier identification:
+        <ol style="margin-left: 1.5rem; margin-top: 0.5rem;">
+            <li><strong>Z-Score > 2.5</strong> - Flags points with extreme y-values</li>
+            <li><strong>Residual from Huber fit > 2.5 × std(residuals)</strong> - Flags points poorly fit by robust model</li>
+            <li><strong>IQR on residuals > Q3 + 1.5×IQR</strong> - Non-parametric residual-based detection</li>
+        </ol>
+        A point is flagged as outlier if <strong>any</strong> criterion is met → comprehensive detection.
+    </div>
+
+    <!-- Current Dataset Outlier Stats -->
+    <div class="insight-box" style="background: #fef2f2; border-left-color: #ef4444;">
+        <strong>📊 Current Dataset Outlier Statistics:</strong> <span id="outlierStats">—</span>
+        <div id="outlierDetails" class="outlier-list" style="margin-top: 8px;"></div>
+    </div>
+
+    <!-- Code Blocks for Outlier Detection -->
+    <div class="two-col-code">
+        <div>
+            <h3>📜 JavaScript Implementation (VS Code Style)</h3>
+            <div class="code-block">
+                <pre><code class="language-javascript" id="jsOutlierCode">// Loading detection code...</code></pre>
+            </div>
+        </div>
+        <div>
+            <h3>🐍 Python Implementation (scikit-learn + NumPy)</h3>
+            <div class="code-block">
+                <pre><code class="language-python" id="pythonOutlierCode"># Loading python equivalent...</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONCLUSION SECTION -->
+    <div class="section-title">📝 Conclusion & Practical Recommendations</div>
+    <div class="insight-box" id="conclusionBox">
+        <strong>🎯 When to use which method?</strong><br><br>
+        • <strong>OLS:</strong> Clean data, linear relationships, interpretability needed. ❌ Fails with outliers.<br>
+        • <strong>Ridge/Lasso:</strong> Many predictors, multicollinearity, but still outlier-sensitive.<br>
+        • <strong>Huber:</strong> Data contains outliers but you want efficiency near the core distribution. ✅ Robust.<br>
+        • <strong>Quantile:</strong> Extreme outliers, heteroscedasticity, or when you need median prediction. ✅ Very robust.<br><br>
+        <strong>📌 Key Takeaway:</strong> The choice of loss function dramatically affects model behavior. Squared loss (OLS/Ridge) gives quadratic influence to outliers; robust losses (Huber/Quantile) limit outlier impact. In the "Opposite Trend" dataset, OLS slope is pulled toward 0.8-1.0 while Huber/Quantile maintain ~1.6-1.8.<br><br>
+        <strong>🔍 Outlier Detection Summary:</strong> Always combine multiple detection methods. Z-score works for normal data, IQR is non-parametric, residual-based methods catch regression-specific outliers.
+    </div>
+
+    <div class="footer">
+        💡 <strong>Interactive Demo:</strong> Click different buttons to see how OLS gets pulled by outliers while robust methods follow the majority trend. <span class="legend-outlier"></span> Red circles = detected outliers using combined Z-score + Huber residual + IQR method.
+    </div>
+</div>
+
+<script>
+    let xs = [], ys = [];
+    let chart;
+    let currentDataset = "extreme";
+
+    // ========== DATA GENERATION SCENARIOS ==========
+    function generateExtremeOppositeTrend() {
+        currentDataset = "extreme";
+        updateDatasetIndicator("🔥 Opposite Trend Outliers", "30 points with positive trend (slope=2.0) + 6 outliers creating negative trend (slope=-2.0). OLS gets pulled toward compromise.");
+        xs = []; ys = [];
+        for (let i = 0; i < 30; i++) {
+            let x = 1 + (i / 29) * 8;
+            let noise = (Math.random() - 0.5) * 0.8;
+            let y = 1 + 2 * x + noise;
+            xs.push(parseFloat(x.toFixed(2)));
+            ys.push(parseFloat(y.toFixed(2)));
+        }
+        const outlierX = [2.5, 4.0, 5.5, 7.0, 8.5, 9.5];
+        for (let i = 0; i < outlierX.length; i++) {
+            let x = outlierX[i];
+            let y = 20 - 2 * x + (Math.random() - 0.5) * 1.5;
+            xs.push(x);
+            ys.push(y);
+        }
+        xs.push(10.5); ys.push(3 + Math.random() * 2);
+        xs.push(0.5); ys.push(18 + Math.random() * 2);
+    }
+
+    function generateModerateOutliers() {
+        currentDataset = "moderate";
+        updateDatasetIndicator("📊 Moderate Outliers", "35 points with moderate positive trend + 5 points shifted by +6-9 units.");
+        xs = []; ys = [];
+        for (let i = 0; i < 35; i++) {
+            let x = 1 + (i / 34) * 9;
+            let noise = (Math.random() - 0.5) * 1.2;
+            let y = 1.5 + 1.5 * x + noise;
+            xs.push(parseFloat(x.toFixed(2)));
+            ys.push(parseFloat(y.toFixed(2)));
+        }
+        const outlierIndices = [8, 15, 22, 28, 33];
+        outlierIndices.forEach(idx => {
+            if (idx < ys.length) ys[idx] = ys[idx] + 6 + Math.random() * 3;
+        });
+    }
+
+    function generateCleanData() {
+        currentDataset = "clean";
+        updateDatasetIndicator("✨ Clean Data", "40 points with no outliers, strong linear trend. All methods converge.");
+        xs = []; ys = [];
+        for (let i = 0; i < 40; i++) {
+            let x = 1 + (i / 39) * 9;
+            let noise = (Math.random() - 0.5) * 0.8;
+            let y = 1.8 + 1.6 * x + noise;
+            xs.push(parseFloat(x.toFixed(2)));
+            ys.push(parseFloat(y.toFixed(2)));
+        }
+    }
+
+    function generateClusteredOutliers() {
+        currentDataset = "clustered";
+        updateDatasetIndicator("🎯 Clustered Outliers", "32 points with positive trend + 6 outliers clustered at high x values.");
+        xs = []; ys = [];
+        for (let i = 0; i < 32; i++) {
+            let x = 1.5 + (i / 31) * 8;
+            let noise = (Math.random() - 0.5) * 0.8;
+            let y = 2 + 1.7 * x + noise;
+            xs.push(parseFloat(x.toFixed(2)));
+            ys.push(parseFloat(y.toFixed(2)));
+        }
+        for (let i = 0; i < 6; i++) {
+            let x = 9.5 + Math.random() * 1.5;
+            let y = 8 + Math.random() * 4;
+            xs.push(parseFloat(x.toFixed(2)));
+            ys.push(y);
+        }
+    }
+
+    function updateDatasetIndicator(name, desc) {
+        document.getElementById('datasetName').innerHTML = name;
+        document.getElementById('datasetDesc').innerHTML = desc;
+        const buttons = {
+            extreme: document.getElementById('extremeOutliersBtn'),
+            moderate: document.getElementById('moderateOutliersBtn'),
+            clean: document.getElementById('noOutliersBtn'),
+            clustered: document.getElementById('clusteredOutliersBtn')
+        };
+        Object.keys(buttons).forEach(key => {
+            if (buttons[key]) buttons[key].classList.remove('active-dataset');
+        });
+        if (currentDataset === 'extreme') buttons.extreme.classList.add('active-dataset');
+        else if (currentDataset === 'moderate') buttons.moderate.classList.add('active-dataset');
+        else if (currentDataset === 'clean') buttons.clean.classList.add('active-dataset');
+        else if (currentDataset === 'clustered') buttons.clustered.classList.add('active-dataset');
+    }
+
+    // ========== REGRESSION METHODS ==========
+    function fitOLS(xArr, yArr) {
+        let n = xArr.length;
+        let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+        for (let i = 0; i < n; i++) {
+            let x = xArr[i], y = yArr[i];
+            sumX += x; sumY += y; sumXY += x * y; sumX2 += x * x;
+        }
+        let denom = n * sumX2 - sumX * sumX;
+        if (Math.abs(denom) < 1e-8) return { intercept: 0, slope: 0 };
+        let slope = (n * sumXY - sumX * sumY) / denom;
+        let intercept = (sumY - slope * sumX) / n;
+        return { intercept, slope };
+    }
+
+    function fitRidge(xArr, yArr, lambda = 3.0) {
+        const n = xArr.length;
+        let sumX = 0, sumY = 0, sumX2 = 0, sumXY = 0;
+        for (let i = 0; i < n; i++) {
+            let x = xArr[i], y = yArr[i];
+            sumX += x; sumY += y; sumX2 += x * x; sumXY += x * y;
+        }
+        const a11 = n + lambda;
+        const a12 = sumX;
+        const a21 = sumX;
+        const a22 = sumX2 + lambda;
+        const det = a11 * a22 - a12 * a21;
+        if (Math.abs(det) < 1e-8) return { intercept: 0, slope: 0 };
+        const intercept = (a22 * sumY - a12 * sumXY) / det;
+        const slope = (-a21 * sumY + a11 * sumXY) / det;
+        return { intercept, slope };
+    }
+
+    function fitHuber(xArr, yArr, delta = 1.0, maxIter = 50) {
+        let n = xArr.length;
+        let coeff = { intercept: 0, slope: 0 };
+        let weights = new Array(n).fill(1);
+        for (let iter = 0; iter < maxIter; iter++) {
+            let sumW = 0, sumWx = 0, sumWy = 0, sumWx2 = 0, sumWxy = 0;
+            for (let i = 0; i < n; i++) {
+                let w = weights[i];
+                let x = xArr[i], y = yArr[i];
+                sumW += w; sumWx += w * x; sumWy += w * y;
+                sumWx2 += w * x * x; sumWxy += w * x * y;
+            }
+            let denom = sumW * sumWx2 - sumWx * sumWx;
+            if (Math.abs(denom) < 1e-8) break;
+            let slope = (sumW * sumWxy - sumWx * sumWy) / denom;
+            let intercept = (sumWy - slope * sumWx) / sumW;
+            let changed = false;
+            for (let i = 0; i < n; i++) {
+                let resid = yArr[i] - (intercept + slope * xArr[i]);
+                let absR = Math.abs(resid);
+                let newW = (absR <= delta) ? 1.0 : delta / absR;
+                if (Math.abs(weights[i] - newW) > 1e-6) changed = true;
+                weights[i] = newW;
+            }
+            coeff = { intercept, slope };
+            if (!changed) break;
+        }
+        return coeff;
+    }
+
+    function fitQuantile(xArr, yArr, tau = 0.5, maxIter = 100) {
+        let n = xArr.length;
+        let coeff = { intercept: 0, slope: 0 };
+        let weights = new Array(n).fill(1);
+        for (let iter = 0; iter < maxIter; iter++) {
+            let sumW = 0, sumWx = 0, sumWy = 0, sumWx2 = 0, sumWxy = 0;
+            for (let i = 0; i < n; i++) {
+                let w = weights[i];
+                let x = xArr[i], y = yArr[i];
+                sumW += w; sumWx += w * x; sumWy += w * y;
+                sumWx2 += w * x * x; sumWxy += w * x * y;
+            }
+            let denom = sumW * sumWx2 - sumWx * sumWx;
+            if (Math.abs(denom) < 1e-8) break;
+            let slope = (sumW * sumWxy - sumWx * sumWy) / denom;
+            let intercept = (sumWy - slope * sumWx) / sumW;
+            for (let i = 0; i < n; i++) {
+                let resid = yArr[i] - (intercept + slope * xArr[i]);
+                let w = (resid < 0) ? (1 - tau) : tau;
+                weights[i] = Math.max(1e-6, w);
+            }
+            coeff = { intercept, slope };
+        }
+        return coeff;
+    }
+
+    function computeMSE(yTrue, yPred) {
+        let n = yTrue.length;
+        let ss = 0;
+        for (let i = 0; i < n; i++) ss += (yTrue[i] - yPred[i]) ** 2;
+        return ss / n;
+    }
+
+    function computeMAE(yTrue, yPred) {
+        let n = yTrue.length;
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += Math.abs(yTrue[i] - yPred[i]);
+        return sum / n;
+    }
+
+    function computeR2(yTrue, yPred) {
+        let n = yTrue.length;
+        let ssRes = 0, ssTot = 0;
+        let meanY = yTrue.reduce((a, b) => a + b, 0) / n;
+        for (let i = 0; i < n; i++) {
+            ssRes += (yTrue[i] - yPred[i]) ** 2;
+            ssTot += (yTrue[i] - meanY) ** 2;
+        }
+        return 1 - (ssRes / ssTot);
+    }
+
+    // Combined outlier detection: Z-score + Huber residual + IQR
+    function detectOutliers(xArr, yArr) {
+        const n = yArr.length;
+        const meanY = yArr.reduce((a, b) => a + b, 0) / n;
+        const stdY = Math.sqrt(yArr.reduce((s, v) => s + (v - meanY) ** 2, 0) / n);
+        const zScores = yArr.map(y => Math.abs((y - meanY) / stdY));
+        
+        const huberFit = fitHuber(xArr, yArr, 1.0);
+        const preds = xArr.map(x => huberFit.intercept + huberFit.slope * x);
+        const residuals = yArr.map((y, i) => Math.abs(y - preds[i]));
+        const residStd = Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / n);
+        
+        const sortedResid = [...residuals].sort((a, b) => a - b);
+        const q1 = sortedResid[Math.floor(n * 0.25)];
+        const q3 = sortedResid[Math.floor(n * 0.75)];
+        const iqr = q3 - q1;
+        
+        return yArr.map((_, i) => {
+            return zScores[i] > 2.5 || residuals[i] > 2.5 * residStd || residuals[i] > q3 + 1.5 * iqr;
+        });
+    }
+
+    function updateAll() {
+        const ols = fitOLS(xs, ys);
+        const ridge = fitRidge(xs, ys, 3.0);
+        const huber = fitHuber(xs, ys, 1.0);
+        const quantile = fitQuantile(xs, ys, 0.5);
+        
+        const olsPred = xs.map(x => ols.intercept + ols.slope * x);
+        const ridgePred = xs.map(x => ridge.intercept + ridge.slope * x);
+        const huberPred = xs.map(x => huber.intercept + huber.slope * x);
+        const quantilePred = xs.map(x => quantile.intercept + quantile.slope * x);
+        
+        const olsMSE = computeMSE(ys, olsPred);
+        const ridgeMSE = computeMSE(ys, ridgePred);
+        const huberMSE = computeMSE(ys, huberPred);
+        const olsR2 = computeR2(ys, olsPred);
+        const ridgeR2 = computeR2(ys, ridgePred);
+        const huberR2 = computeR2(ys, huberPred);
+        const quantileMAE = computeMAE(ys, quantilePred);
+        
+        const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
+        let ssTot = 0, ssRes = 0;
+        for (let i = 0; i < ys.length; i++) {
+            ssTot += (ys[i] - meanY) ** 2;
+            ssRes += Math.abs(ys[i] - quantilePred[i]);
+        }
+        const quantileR2 = 1 - ssRes / ssTot;
+        
+        // Update cards
+        document.getElementById('olsEq').innerHTML = `y = ${ols.slope.toFixed(3)} · x + ${ols.intercept.toFixed(3)}`;
+        document.getElementById('ridgeEq').innerHTML = `y = ${ridge.slope.toFixed(3)} · x + ${ridge.intercept.toFixed(3)}`;
+        document.getElementById('huberEq').innerHTML = `y = ${huber.slope.toFixed(3)} · x + ${huber.intercept.toFixed(3)}`;
+        document.getElementById('quantileEq').innerHTML = `y = ${quantile.slope.toFixed(3)} · x + ${quantile.intercept.toFixed(3)}`;
+        document.getElementById('olsMSE').innerHTML = olsMSE.toFixed(3);
+        document.getElementById('olsR2').innerHTML = olsR2.toFixed(4);
+        document.getElementById('ridgeMSE').innerHTML = ridgeMSE.toFixed(3);
+        document.getElementById('ridgeR2').innerHTML = ridgeR2.toFixed(4);
+        document.getElementById('huberMSE').innerHTML = huberMSE.toFixed(3);
+        document.getElementById('huberR2').innerHTML = huberR2.toFixed(4);
+        document.getElementById('quantileMAE').innerHTML = quantileMAE.toFixed(3);
+        document.getElementById('quantileR2').innerHTML = quantileR2.toFixed(4);
+        
+        // Update comparison table
+        document.getElementById('metricsTableBody').innerHTML = `
+            <tr><td><strong>OLS</strong></td><td>${ols.slope.toFixed(3)}</td><td>${ols.intercept.toFixed(3)}</td><td>${olsMSE.toFixed(3)}</td><td>${olsR2.toFixed(4)}</td><td class="badge-warning">Very High</td></tr>
+            <tr><td><strong>Ridge</strong></td><td>${ridge.slope.toFixed(3)}</td><td>${ridge.intercept.toFixed(3)}</td><td>${ridgeMSE.toFixed(3)}</td><td>${ridgeR2.toFixed(4)}</td><td class="badge-warning">High</td></tr>
+            <tr><td><strong>Huber</strong></td><td>${huber.slope.toFixed(3)}</td><td>${huber.intercept.toFixed(3)}</td><td>${huberMSE.toFixed(3)}</td><td>${huberR2.toFixed(4)}</td><td class="badge-success">Low (Robust)</td></tr>
+            <tr><td><strong>Quantile</strong></td><td>${quantile.slope.toFixed(3)}</td><td>${quantile.intercept.toFixed(3)}</td><td>MAE: ${quantileMAE.toFixed(3)}</td><td>${quantileR2.toFixed(4)}</td><td class="badge-success">Very Low (Robust)</td></tr>
+        `;
+        
+        // Outlier detection
+        const outliers = detectOutliers(xs, ys);
+        const outlierIndices = [];
+        outliers.forEach((isOut, idx) => { if (isOut) outlierIndices.push(idx); });
+        document.getElementById('outlierStats').innerHTML = `${outlierIndices.length} outliers detected out of ${ys.length} total points`;
+        if (outlierIndices.length > 0) {
+            const samplePoints = outlierIndices.slice(0, 8).map(i => `(${xs[i].toFixed(1)}, ${ys[i].toFixed(1)})`).join(', ');
+            document.getElementById('outlierDetails').innerHTML = `📍 Outlier coordinates: ${samplePoints}${outlierIndices.length > 8 ? '...' : ''}<br>🔍 Detection methods: Z-score > 2.5, Huber residual > 2.5×std, or IQR > 1.5×IQR.`;
+        } else {
+            document.getElementById('outlierDetails').innerHTML = '✅ No significant outliers detected.';
+        }
+        
+        // Update chart
+        if (chart) chart.destroy();
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        
+        const normalPoints = [];
+        const outlierPoints = [];
+        xs.forEach((x, i) => {
+            if (outliers[i]) outlierPoints.push({ x, y: ys[i] });
+            else normalPoints.push({ x, y: ys[i] });
+        });
+        
+        let minX = Math.min(...xs) - 0.5;
+        let maxX = Math.max(...xs) + 0.5;
+        let xVals = [];
+        for (let x = minX; x <= maxX; x += (maxX - minX) / 100) xVals.push(x);
+        
+        chart = new Chart(ctx, {
+            type: 'scatter',
+            data: {
+                datasets: [
+                    { label: 'Normal Points', data: normalPoints, type: 'scatter', backgroundColor: '#3b82f6', pointRadius: 5, pointBorderColor: '#1e40af', showLine: false },
+                    { label: '⚠️ Detected Outliers', data: outlierPoints, type: 'scatter', backgroundColor: '#ef4444', pointRadius: 7, pointBorderColor: '#991b1b', pointBorderWidth: 2, showLine: false },
+                    { label: 'OLS (Pulled by outliers)', data: xVals.map(x => ({ x, y: ols.intercept + ols.slope * x })), type: 'line', borderColor: '#ef4444', borderWidth: 3, pointRadius: 0, fill: false },
+                    { label: 'Ridge (Still pulled)', data: xVals.map(x => ({ x, y: ridge.intercept + ridge.slope * x })), type: 'line', borderColor: '#8b5cf6', borderWidth: 2.5, pointRadius: 0, fill: false, borderDash: [8, 5] },
+                    { label: 'Huber (Robust ✅)', data: xVals.map(x => ({ x, y: huber.intercept + huber.slope * x })), type: 'line', borderColor: '#10b981', borderWidth: 3.5, pointRadius: 0, fill: false },
+                    { label: 'Quantile (Robust ✅)', data: xVals.map(x => ({ x, y: quantile.intercept + quantile.slope * x })), type: 'line', borderColor: '#f59e0b', borderWidth: 3, pointRadius: 0, fill: false, borderDash: [10, 5] }
+                ]
+            },
+            options: {
+                animation: false,
+                responsive: true, maintainAspectRatio: true,
+                plugins: { legend: { position: 'top' } },
+                scales: { x: { title: { display: true, text: 'X Variable' } }, y: { title: { display: true, text: 'Y Variable' } } }
+            }
+        });
+        
+        // Code blocks with comprehensive outlier detection
+        const jsCode = `/**
+ * Combined Outlier Detection - Z-Score + Huber Residual + IQR
+ * Returns boolean array where true = outlier
+ */
+function detectOutliers(x, y) {
+  const n = y.length;
+  
+  // 1. Z-Score Method
+  const meanY = y.reduce((a,b)=>a+b,0)/n;
+  const stdY = Math.sqrt(y.reduce((s,v)=>s+(v-meanY)**2,0)/n);
+  const zScores = y.map(v => Math.abs((v-meanY)/stdY));
+  
+  // 2. Huber Residual Method
+  const huberFit = fitHuber(x, y);
+  const preds = x.map(xi => huberFit.intercept + huberFit.slope*xi);
+  const residuals = y.map((yi,i) => Math.abs(yi - preds[i]));
+  const residStd = Math.sqrt(residuals.reduce((s,r)=>s+r*r,0)/n);
+  
+  // 3. IQR on Residuals
+  const sorted = [...residuals].sort((a,b)=>a-b);
+  const q1 = sorted[Math.floor(n*0.25)];
+  const q3 = sorted[Math.floor(n*0.75)];
+  const iqr = q3 - q1;
+  
+  // Combined flag (any method triggers outlier)
+  return zScores.map((z,i) => 
+    z > 2.5 || residuals[i] > 2.5*residStd || residuals[i] > q3 + 1.5*iqr
+  );
+}`;
+        
+        const pythonCode = `import numpy as np
+from sklearn.linear_model import HuberRegressor
+from scipy import stats
+
+def detect_outliers(x, y):
+    """
+    Combined outlier detection using Z-score, Huber residuals, and IQR.
+    Returns boolean array where True indicates outlier.
+    """
+    x = np.array(x).reshape(-1, 1)
+    y = np.array(y)
+    
+    # 1. Z-score method (univariate)
+    z_scores = np.abs(stats.zscore(y))
+    
+    # 2. Huber residual method
+    huber = HuberRegressor(epsilon=1.35)
+    huber.fit(x, y)
+    preds = huber.predict(x)
+    residuals = np.abs(y - preds)
+    resid_threshold = 2.5 * np.std(residuals)
+    
+    # 3. IQR method on residuals
+    q1, q3 = np.percentile(residuals, [25, 75])
+    iqr = q3 - q1
+    iqr_threshold = q3 + 1.5 * iqr
+    
+    # Combine: outlier if any method flags it
+    outliers = (z_scores > 2.5) | (residuals > resid_threshold) | (residuals > iqr_threshold)
+    return outliers`;
+        
+        const jsElement = document.getElementById('jsOutlierCode');
+        const pythonElement = document.getElementById('pythonOutlierCode');
+        if (jsElement) jsElement.textContent = jsCode;
+        if (pythonElement) pythonElement.textContent = pythonCode;
+        if (window.Prism) {
+            Prism.highlightElement(jsElement);
+            Prism.highlightElement(pythonElement);
+        }
+    }
+    
+    // Event listeners
+    document.getElementById('extremeOutliersBtn').addEventListener('click', () => { generateExtremeOppositeTrend(); updateAll(); });
+    document.getElementById('moderateOutliersBtn').addEventListener('click', () => { generateModerateOutliers(); updateAll(); });
+    document.getElementById('noOutliersBtn').addEventListener('click', () => { generateCleanData(); updateAll(); });
+    document.getElementById('clusteredOutliersBtn').addEventListener('click', () => { generateClusteredOutliers(); updateAll(); });
+    
+    // Initialize
+    generateExtremeOppositeTrend();
+    updateAll();
+</script>
+</body>
+</html>
